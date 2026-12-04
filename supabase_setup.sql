@@ -186,8 +186,10 @@ DROP POLICY IF EXISTS "Allow read access to volunteer_applications" ON public.vo
 DROP POLICY IF EXISTS "Allow update access to volunteer_applications" ON public.volunteer_applications;
 DROP POLICY IF EXISTS "Allow update access to teenverse_users" ON public.teenverse_users;
 DROP POLICY IF EXISTS "Allow read access to events" ON public.events;
+DROP POLICY IF EXISTS "Allow public inserts to events" ON public.events;
 DROP POLICY IF EXISTS "Allow public inserts to event_registrations" ON public.event_registrations;
 DROP POLICY IF EXISTS "Allow read access to event_registrations" ON public.event_registrations;
+DROP POLICY IF EXISTS "Allow update access to event_registrations" ON public.event_registrations;
 
 -- Create Policies safely
 CREATE POLICY "Allow public inserts to teenverse_users" ON public.teenverse_users
@@ -211,11 +213,17 @@ CREATE POLICY "Allow update access to volunteer_applications" ON public.voluntee
 CREATE POLICY "Allow read access to events" ON public.events
     FOR SELECT USING (true);
 
+CREATE POLICY "Allow public inserts to events" ON public.events
+    FOR INSERT WITH CHECK (true);
+
 CREATE POLICY "Allow public inserts to event_registrations" ON public.event_registrations
     FOR INSERT WITH CHECK (true);
 
 CREATE POLICY "Allow read access to event_registrations" ON public.event_registrations
     FOR SELECT USING (true);
+
+CREATE POLICY "Allow update access to event_registrations" ON public.event_registrations
+    FOR UPDATE USING (true) WITH CHECK (true);
 
 -- Storage bucket policies (for student-proofs bucket)
 INSERT INTO storage.buckets (id, name, public) 

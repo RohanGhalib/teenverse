@@ -7,38 +7,14 @@ import {
 
 const BOBA_EVENT_SLUG = "boba-drops-2026";
 
-async function ensureBobaEventId(): Promise<string | null> {
+async function getOptionalBobaEventId(): Promise<string | null> {
   const { data: existing } = await supabase
     .from("events")
     .select("id")
     .eq("slug", BOBA_EVENT_SLUG)
     .maybeSingle();
 
-  if (existing?.id) {
-    return existing.id;
-  }
-
-  const { data: created, error } = await supabase
-    .from("events")
-    .insert({
-      slug: BOBA_EVENT_SLUG,
-      name: "Boba Drops — HTML & CSS Website Workshop",
-      subdomain: "teenverse.org/boba",
-      description:
-        "A hands-on website building workshop using HTML & CSS by Hack Club Bahawalpur × Teenverse at Rohi eSkills Cafe (Sunday 12:00 PM – 3:00 PM). Free entry + refreshments + boba! Own laptop compulsory.",
-      start_date: "2026-12-06T12:00:00+05:00",
-      end_date: "2026-12-06T15:00:00+05:00",
-      is_active: true,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    console.warn("Notice creating Boba event record:", error.message);
-    return null;
-  }
-
-  return created?.id || null;
+  return existing?.id || null;
 }
 
 export async function POST(req: NextRequest) {
@@ -138,8 +114,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Ensure Boba Drops event exists in `events`
-    const eventId = await ensureBobaEventId();
+    // 4. Optional lookup of Boba Drops event row (nullable FK on event_registrations)
+    const eventId = await getOptionalBobaEventId();
 
     // 5. Find or create user in `teenverse_users` without overwriting existing volunteer profiles
     let userId: string | null = null;
@@ -147,13 +123,23 @@ export async function POST(req: NextRequest) {
 
     const { data: existingUser } = await supabase
       .from("teenverse_users")
-      .select("id, account_id")
+      .select("id, account_id, roles")
       .eq("email", cleanEmail)
       .maybeSingle();
 
     if (existingUser?.id) {
       userId = existingUser.id;
       accountId = existingUser.account_id || accountId;
+      // Tag user role with boba_attendee if not already present
+      const currentRoles: string[] = Array.isArray(existingUser.roles)
+        ? existingUser.roles
+        : ["teen_member"];
+      if (!currentRoles.includes("boba_attendee")) {
+        await supabase
+          .from("teenverse_users")
+          .update({ roles: [...currentRoles, "boba_attendee"] })
+          .eq("id", existingUser.id);
+      }
     } else {
       const nameParts = cleanName.split(/\s+/);
       const firstName = nameParts[0] || cleanName;
@@ -188,8 +174,8 @@ export async function POST(req: NextRequest) {
         .single();
 
       if (createUserErr) {
-        console.warn(
-          "Notice creating teenverse_users row for Boba registrant:",
+        console.error(
+          "Error creating teenverse_users row for Boba registrant:",
           createUserErr.message
         );
       } else if (newUser) {
@@ -213,104 +199,72 @@ export async function POST(req: NextRequest) {
       github_handle: cleanGithub,
       notes: cleanNotes,
       timing: "12:00 PM - 3:00 PM",
+      account_id: accountId,
       registered_at: new Date().toISOString(),
       source: "teenverse.org/boba",
     };
 
-    // 7. Check duplicate registration or insert into `event_registrations`
+    // 7. Check duplicate registration by email/user_id in `event_registrations` (works even when event_id is null!)
     let registrationRef = `BOBA-${Math.floor(10000 + Math.random() * 90000)}`;
     let alreadyRegistered = false;
 
-    if (eventId && userId) {
-      const { data: existingReg } = await supabase
+    const { data: existingBobaRows } = await supabase
+      .from("event_registrations")
+      .select("id, registration_ref, user_id, metadata")
+      .ilike("registration_ref", "BOBA-%");
+
+    const matchingReg = (existingBobaRows || []).find(
+      (r) =>
+        (userId && r.user_id === userId) ||
+        r.metadata?.email?.toLowerCase()?.trim() === cleanEmail
+    );
+
+    if (matchingReg) {
+      alreadyRegistered = true;
+      registrationRef = matchingReg.registration_ref;
+      // Best-effort update if UPDATE policy exists
+      await supabase
         .from("event_registrations")
-        .select("id, registration_ref")
-        .eq("event_id", eventId)
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (existingReg?.id) {
-        alreadyRegistered = true;
-        registrationRef = existingReg.registration_ref;
-        await supabase
-          .from("event_registrations")
-          .update({
-            team_name: cleanInstitute,
-            team_role: "Boba Builder",
-            metadata,
-          })
-          .eq("id", existingReg.id);
-      } else {
-        const { error: regErr } = await supabase
-          .from("event_registrations")
-          .insert({
-            event_id: eventId,
-            user_id: userId,
-            registration_ref: registrationRef,
-            team_name: cleanInstitute,
-            team_role: "Boba Builder",
-            check_in_status: false,
-            metadata,
-          });
-
-        if (regErr) {
-          console.error(
-            "Supabase event_registrations insert error:",
-            regErr.message
-          );
-        }
-      }
-    } else if (eventId) {
+        .update({
+          team_name: cleanInstitute,
+          team_role: "Boba Builder",
+          metadata,
+        })
+        .eq("id", matchingReg.id);
+    } else {
       const { error: regErr } = await supabase
         .from("event_registrations")
         .insert({
           event_id: eventId,
+          user_id: userId,
           registration_ref: registrationRef,
           team_name: cleanInstitute,
           team_role: "Boba Builder",
           check_in_status: false,
           metadata,
         });
+
       if (regErr) {
         console.error(
-          "Fallback event_registrations insert error:",
+          "Supabase event_registrations insert error:",
           regErr.message
+        );
+        return NextResponse.json(
+          {
+            error: "Could not save registration to database. Please try again!",
+            details: regErr.message,
+          },
+          { status: 500 }
         );
       }
     }
 
-    // 8. Fetch total registration count for admin signup notification
-    let totalSignups: number | undefined;
-    if (eventId) {
-      const { count } = await supabase
-        .from("event_registrations")
-        .select("id", { count: "exact", head: true })
-        .eq("event_id", eventId);
-      if (typeof count === "number") {
-        totalSignups = count;
-      }
-    }
+    // 8. Compute accurate total signups count
+    const totalSignups = alreadyRegistered
+      ? (existingBobaRows || []).length
+      : (existingBobaRows || []).length + 1;
 
-    // 9. Non-blocking audit log
-    supabase
-      .from("activity_logs")
-      .insert({
-        user_id: userId,
-        action: alreadyRegistered
-          ? "BOBA_REGISTRATION_UPDATED"
-          : "BOBA_REGISTRATION_SUBMITTED",
-        ip_address: req.headers.get("x-forwarded-for") || "unknown",
-        user_agent: req.headers.get("user-agent") || "unknown",
-        details: {
-          registrationRef,
-          email: cleanEmail,
-          age: numericAge,
-          city: cleanCity,
-        },
-      })
-      .then(() => {});
-
-    // 10. Dispatch Attendee Ticket Email + Automatic Admin Alert to muhammadrohanghalib@gmail.com
+    // 9. Dispatch Attendee Ticket Email + Automatic Admin Alert to muhammadrohanghalib@gmail.com
     const [attendeeEmailRes] = await Promise.all([
       sendBobaConfirmationEmail({
         toEmail: cleanEmail,
