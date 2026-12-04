@@ -1490,7 +1490,7 @@ export default function BobaWorkshopPage() {
                     <span>
                       {ticket.emailSent
                         ? `✉️ Official ticket emailed to ${ticket.attendee.email}`
-                        : `📌 Save your ref (${ticket.registrationRef}) for Sunday check-in!`}
+                        : `⏳ Ticket queued — will be emailed to ${ticket.attendee.email} after 5:00 AM PKT!`}
                     </span>
                     <span className="font-mono font-bold text-[#15803D]">
                       FREE ENTRY + REFRESHMENTS

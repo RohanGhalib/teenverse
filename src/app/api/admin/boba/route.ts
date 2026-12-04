@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { supabase } from "@/lib/supabase";
 import { sendBobaConfirmationEmail } from "@/lib/email";
+import {
+  flushPendingBobaEmails,
+  ROLE_TICKET_SENT,
+} from "@/lib/bobaQueue";
 
 const CHECKIN_ROLE_FLAG = "boba_checked_in";
 
@@ -50,12 +54,15 @@ export async function GET(req: NextRequest) {
 
     const enriched = (registrations || []).map((reg) => {
       const linkedUser = reg.user_id ? userMap.get(reg.user_id) : undefined;
-      const roleCheckedIn = Array.isArray(linkedUser?.roles)
-        ? linkedUser!.roles!.includes(CHECKIN_ROLE_FLAG)
-        : false;
+      const roles = Array.isArray(linkedUser?.roles) ? linkedUser!.roles! : [];
+      const roleCheckedIn = roles.includes(CHECKIN_ROLE_FLAG);
+      const ticketEmailSent =
+        reg.metadata?.ticket_email_sent !== false ||
+        roles.includes(ROLE_TICKET_SENT);
       return {
         ...reg,
         check_in_status: Boolean(reg.check_in_status || roleCheckedIn),
+        ticket_email_sent: ticketEmailSent,
         account_id:
           linkedUser?.account_id || reg.metadata?.account_id || "TV-MEMBER",
       };
@@ -174,7 +181,18 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { id, sendAll } = body;
+    const { id, sendAll, flushPending } = body;
+
+    if (flushPending) {
+      const result = await flushPendingBobaEmails();
+      return NextResponse.json({
+        success: true,
+        sentCount: result.ticketsSent,
+        adminAlertsSent: result.adminAlertsSent,
+        pendingFound: result.pendingFound,
+        stoppedOnRateLimit: result.stoppedOnRateLimit,
+      });
+    }
 
     let query = supabase
       .from("event_registrations")

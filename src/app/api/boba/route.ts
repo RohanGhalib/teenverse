@@ -4,6 +4,10 @@ import {
   sendBobaConfirmationEmail,
   sendBobaAdminNotificationEmail,
 } from "@/lib/email";
+import {
+  ROLE_TICKET_SENT,
+  ROLE_ADMIN_ALERT_SENT,
+} from "@/lib/bobaQueue";
 
 const BOBA_EVENT_SLUG = "boba-drops-2026";
 
@@ -120,6 +124,7 @@ export async function POST(req: NextRequest) {
     // 5. Find or create user in `teenverse_users` without overwriting existing volunteer profiles
     let userId: string | null = null;
     let accountId = `TV-2026-${Math.floor(100000 + Math.random() * 900000)}`;
+    let userRoles: string[] = ["teen_member", "boba_attendee"];
 
     const { data: existingUser } = await supabase
       .from("teenverse_users")
@@ -130,15 +135,11 @@ export async function POST(req: NextRequest) {
     if (existingUser?.id) {
       userId = existingUser.id;
       accountId = existingUser.account_id || accountId;
-      // Tag user role with boba_attendee if not already present
-      const currentRoles: string[] = Array.isArray(existingUser.roles)
-        ? existingUser.roles
+      userRoles = Array.isArray(existingUser.roles)
+        ? [...existingUser.roles]
         : ["teen_member"];
-      if (!currentRoles.includes("boba_attendee")) {
-        await supabase
-          .from("teenverse_users")
-          .update({ roles: [...currentRoles, "boba_attendee"] })
-          .eq("id", existingUser.id);
+      if (!userRoles.includes("boba_attendee")) {
+        userRoles.push("boba_attendee");
       }
     } else {
       const nameParts = cleanName.split(/\s+/);
@@ -167,7 +168,7 @@ export async function POST(req: NextRequest) {
           primary_domain: "Events & Hackathons",
           github_handle: cleanGithub || null,
           referral_source: "Boba Drops Workshop",
-          roles: ["teen_member", "boba_attendee"],
+          roles: userRoles,
           account_status: "active",
         })
         .select("id, account_id")
@@ -184,7 +185,74 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 6. Build workshop metadata payload
+    // 6. Check duplicate registration by email/user_id in `event_registrations`
+    const { data: existingBobaRows } = await supabase
+      .from("event_registrations")
+      .select("id, registration_ref, user_id, metadata")
+      .ilike("registration_ref", "BOBA-%");
+
+    const matchingReg = (existingBobaRows || []).find(
+      (r) =>
+        (userId && r.user_id === userId) ||
+        r.metadata?.email?.toLowerCase()?.trim() === cleanEmail
+    );
+
+    const alreadyRegistered = Boolean(matchingReg);
+    const registrationRef = matchingReg
+      ? matchingReg.registration_ref
+      : `BOBA-${Math.floor(10000 + Math.random() * 90000)}`;
+
+    const totalSignups = alreadyRegistered
+      ? (existingBobaRows || []).length
+      : (existingBobaRows || []).length + 1;
+
+    // 7. Attempt Attendee Ticket Email + Admin Alert BEFORE insert so queue status is logged accurately
+    const [attendeeEmailRes, adminAlertRes] = await Promise.all([
+      sendBobaConfirmationEmail({
+        toEmail: cleanEmail,
+        fullName: cleanName,
+        age: numericAge,
+        registrationRef,
+        accountId,
+        instituteName: cleanInstitute,
+        educationLevel: cleanGrade,
+      }),
+      sendBobaAdminNotificationEmail({
+        fullName: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        age: numericAge,
+        instituteName: cleanInstitute,
+        educationLevel: cleanGrade,
+        city: cleanCity,
+        githubHandle: cleanGithub,
+        notes: cleanNotes,
+        registrationRef,
+        accountId,
+        totalSignups,
+        alreadyRegistered,
+      }),
+    ]);
+
+    const ticketEmailSent = Boolean(attendeeEmailRes.success);
+    const adminAlertSent = Boolean(adminAlertRes.success);
+
+    // Sync delivery flags into teenverse_users.roles
+    if (userId) {
+      const nextRoles = new Set(userRoles);
+      if (ticketEmailSent) nextRoles.add(ROLE_TICKET_SENT);
+      else nextRoles.delete(ROLE_TICKET_SENT);
+
+      if (adminAlertSent) nextRoles.add(ROLE_ADMIN_ALERT_SENT);
+      else nextRoles.delete(ROLE_ADMIN_ALERT_SENT);
+
+      await supabase
+        .from("teenverse_users")
+        .update({ roles: Array.from(nextRoles) })
+        .eq("id", userId);
+    }
+
+    // 8. Build workshop metadata payload (including email queue flags)
     const metadata = {
       event_slug: BOBA_EVENT_SLUG,
       full_name: cleanName,
@@ -200,29 +268,13 @@ export async function POST(req: NextRequest) {
       notes: cleanNotes,
       timing: "12:00 PM - 3:00 PM",
       account_id: accountId,
+      ticket_email_sent: ticketEmailSent,
+      admin_alert_sent: adminAlertSent,
       registered_at: new Date().toISOString(),
       source: "teenverse.org/boba",
     };
 
-    // 7. Check duplicate registration by email/user_id in `event_registrations` (works even when event_id is null!)
-    let registrationRef = `BOBA-${Math.floor(10000 + Math.random() * 90000)}`;
-    let alreadyRegistered = false;
-
-    const { data: existingBobaRows } = await supabase
-      .from("event_registrations")
-      .select("id, registration_ref, user_id, metadata")
-      .ilike("registration_ref", "BOBA-%");
-
-    const matchingReg = (existingBobaRows || []).find(
-      (r) =>
-        (userId && r.user_id === userId) ||
-        r.metadata?.email?.toLowerCase()?.trim() === cleanEmail
-    );
-
     if (matchingReg) {
-      alreadyRegistered = true;
-      registrationRef = matchingReg.registration_ref;
-      // Best-effort update if UPDATE policy exists
       await supabase
         .from("event_registrations")
         .update({
@@ -259,45 +311,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 8. Compute accurate total signups count
-    const totalSignups = alreadyRegistered
-      ? (existingBobaRows || []).length
-      : (existingBobaRows || []).length + 1;
-
-    // 9. Dispatch Attendee Ticket Email + Automatic Admin Alert to muhammadrohanghalib@gmail.com
-    const [attendeeEmailRes] = await Promise.all([
-      sendBobaConfirmationEmail({
-        toEmail: cleanEmail,
-        fullName: cleanName,
-        age: numericAge,
-        registrationRef,
-        accountId,
-        instituteName: cleanInstitute,
-        educationLevel: cleanGrade,
-      }),
-      sendBobaAdminNotificationEmail({
-        fullName: cleanName,
-        email: cleanEmail,
-        phone: cleanPhone,
-        age: numericAge,
-        instituteName: cleanInstitute,
-        educationLevel: cleanGrade,
-        city: cleanCity,
-        githubHandle: cleanGithub,
-        notes: cleanNotes,
-        registrationRef,
-        accountId,
-        totalSignups,
-        alreadyRegistered,
-      }),
-    ]);
-
     return NextResponse.json({
       success: true,
       alreadyRegistered,
       registrationRef,
       accountId,
-      emailSent: attendeeEmailRes.success,
+      emailSent: ticketEmailSent,
+      emailQueued: !ticketEmailSent,
       attendee: {
         fullName: cleanName,
         email: cleanEmail,

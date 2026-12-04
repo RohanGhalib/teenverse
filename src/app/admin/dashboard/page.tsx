@@ -65,6 +65,7 @@ interface BobaRegistrationRecord {
   team_name?: string;
   team_role?: string;
   check_in_status: boolean;
+  ticket_email_sent?: boolean;
   checked_in_at?: string | null;
   created_at: string;
   metadata?: {
@@ -211,20 +212,25 @@ export default function AdminDashboardPage() {
     );
   });
 
-  const sendBobaTicket = async (id?: string) => {
-    setSendingTicketId(id || "all");
+  const sendBobaTicket = async (id?: string, flushPending = false) => {
+    setSendingTicketId(flushPending ? "pending" : id || "all");
     setTicketNotice(null);
     try {
       const res = await fetch("/api/admin/boba", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(id ? { id } : { sendAll: true }),
+        body: JSON.stringify(
+          flushPending ? { flushPending: true } : id ? { id } : { sendAll: true }
+        ),
       });
       const data = await res.json();
       if (data.success) {
         setTicketNotice(
-          `🎟️ Sent ${data.sentCount} official Boba Drops ticket email${data.sentCount === 1 ? "" : "s"}!`
+          flushPending
+            ? `🎟️ Flushed queue: ${data.sentCount} pending ticket${data.sentCount === 1 ? "" : "s"} sent${data.stoppedOnRateLimit ? " (paused on rate limit — will auto-resume at 5 AM UTC reset)" : "!"}`
+            : `🎟️ Sent ${data.sentCount} official Boba Drops ticket email${data.sentCount === 1 ? "" : "s"}!`
         );
+        if (flushPending) fetchApplications();
       } else {
         setTicketNotice(`⚠️ ${data.error || "Could not send ticket email."}`);
       }
@@ -635,6 +641,22 @@ export default function AdminDashboardPage() {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
 
+                {bobaRegistrations.some((r) => r.ticket_email_sent === false) && (
+                  <button
+                    type="button"
+                    disabled={sendingTicketId !== null}
+                    onClick={() => sendBobaTicket(undefined, true)}
+                    className="bg-[#FF9900] hover:bg-[#ffad33] text-[#042113] text-xs font-mono font-black px-3.5 py-2.5 rounded-xl border border-[#042113] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>
+                      {sendingTicketId === "pending"
+                        ? "Sending Pending..."
+                        : `Send Pending (${bobaRegistrations.filter((r) => r.ticket_email_sent === false).length})`}
+                    </span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   disabled={bobaRegistrations.length === 0 || sendingTicketId !== null}
@@ -723,9 +745,20 @@ export default function AdminDashboardPage() {
                               </div>
                             </td>
                             <td className="p-4">
-                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded inline-block mb-1 bg-[#042113] text-[#00F0FF] border border-[#00F0FF]/50">
-                                💻 Own Laptop
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-[#042113] text-[#00F0FF] border border-[#00F0FF]/50">
+                                  💻 Own Laptop
+                                </span>
+                                {reg.ticket_email_sent === false ? (
+                                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-[#FF9900] text-[#042113]">
+                                    ⏳ Queued (5 AM)
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#155A38] text-[#CCFF00]">
+                                    ✉️ Ticket Sent
+                                  </span>
+                                )}
+                              </div>
                               {m.notes && (
                                 <div className="text-[10px] text-[#FDDEAF] italic truncate max-w-[170px]" title={m.notes}>
                                   {m.notes}

@@ -817,16 +817,23 @@ export async function sendBobaConfirmationEmail(params: BobaConfirmationEmailPar
   const htmlContent = generateBobaTicketEmailHtml({ registrationRef, ...rest });
 
   try {
-    const data = await resend.emails.send({
+    const res = await resend.emails.send({
       from: FROM_EMAIL,
       to: [toEmail],
       subject: `🎟️ Your Boba Drops Ticket (${registrationRef}) — Sun 12–3 PM @ Rohi eSkills Cafe`,
       html: htmlContent,
     });
-    return { success: true, data };
+    if (res.error) {
+      const isRateLimit =
+        (res.error as { statusCode?: number; name?: string })?.statusCode === 429 ||
+        (res.error as { name?: string })?.name === "daily_quota_exceeded";
+      console.warn("Resend rejected Boba confirmation email:", res.error);
+      return { success: false, error: res.error, isRateLimit };
+    }
+    return { success: true, data: res.data };
   } catch (error) {
     console.error("Failed to send Boba confirmation email via Resend:", error);
-    return { success: false, error };
+    return { success: false, error, isRateLimit: false };
   }
 }
 
@@ -975,17 +982,24 @@ export async function sendBobaAdminNotificationEmail(params: BobaAdminAlertParam
   `;
 
   try {
-    const data = await resend.emails.send({
+    const res = await resend.emails.send({
       from: FROM_EMAIL,
       to: [BOBA_ADMIN_NOTIFY_EMAIL],
       replyTo: email,
       subject: `🧋 ${alreadyRegistered ? "[Updated]" : "New Boba Signup"}${totalSignups ? ` #${totalSignups}` : ""}: ${fullName} (Age ${age}) — ${registrationRef}`,
       html: htmlContent,
     });
-    return { success: true, data };
+    if (res.error) {
+      const isRateLimit =
+        (res.error as { statusCode?: number; name?: string })?.statusCode === 429 ||
+        (res.error as { name?: string })?.name === "daily_quota_exceeded";
+      console.warn("Resend rejected Boba admin alert email:", res.error);
+      return { success: false, error: res.error, isRateLimit };
+    }
+    return { success: true, data: res.data };
   } catch (error) {
     console.error("Failed to send Boba admin notification email:", error);
-    return { success: false, error };
+    return { success: false, error, isRateLimit: false };
   }
 }
 
