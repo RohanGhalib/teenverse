@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap');
 @import "tailwindcss";
 
 @font-face {
@@ -131,4 +131,119 @@ body {
 .animate-marquee:hover {
   animation-play-state: paused;
 }
+
+/* ==================== BOBA DROPS WORKSHOP BRANDING ==================== */
+.font-boba {
+  font-family: 'Fredoka', 'Running Sundays', 'Plus Jakarta Sans', sans-serif;
+}
+
+.boba-craft-grid {
+  background-color: #B76211;
+  background-image:
+    linear-gradient(to right, rgba(255, 243, 220, 0.22) 1.5px, transparent 1.5px),
+    linear-gradient(to bottom, rgba(255, 243, 220, 0.22) 1.5px, transparent 1.5px);
+  background-size: 38px 38px;
+}
+
+.boba-bubble-title {
+  font-family: 'Fredoka', 'Running Sundays', sans-serif;
+  color: #FFE4B8;
+  -webkit-text-stroke: 3px #4A2304;
+  paint-order: stroke fill;
+  text-shadow:
+    0 5px 0 #4A2304,
+    0 9px 18px rgba(42, 18, 2, 0.45);
+}
+
+@media (min-width: 640px) {
+  .boba-bubble-title {
+    -webkit-text-stroke: 4.5px #4A2304;
+    text-shadow:
+      0 7px 0 #4A2304,
+      0 12px 24px rgba(42, 18, 2, 0.5);
+  }
+}
+
+.boba-cream-card {
+  background-color: #FFF3DC;
+  color: #3B1D04;
+  border: 3.5px solid #3B1D04;
+  box-shadow: 7px 7px 0px #3B1D04;
+}
+
+.boba-tan-pill {
+  background-color: #FDDEAF;
+  color: #3B1D04;
+  border: 3px solid #3B1D04;
+  box-shadow: 4px 4px 0px #3B1D04;
+}
+
+.boba-submit-btn {
+  background-color: #3B1D04;
+  color: #FFE4B8;
+  border: 3px solid #1E0D01;
+  box-shadow: 5px 5px 0px #B76211;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.boba-submit-btn:hover:not(:disabled) {
+  background-color: #522906;
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0px #B76211;
+}
+
+.boba-submit-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px #B76211;
+}
+
+/* Accessible visually-hidden utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Modern post-interaction form validation (:user-invalid + fallback) */
+.boba-form :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+@media (pointer: coarse) {
+  .boba-form :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) {
+    min-height: 52px;
+  }
+}
+
+.boba-form :is(input, select, textarea, button):focus-visible {
+  outline: 3px solid #042113;
+  outline-offset: 2px;
+}
+
+.boba-form .boba-error-msg {
+  display: none;
+}
+
+.boba-form :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):is(:user-invalid, .user-invalid-fallback) {
+  border-color: #C91C32 !important;
+  background-color: #FFF0F2 !important;
+}
+
+.boba-form :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):is(:user-valid, .user-valid-fallback) {
+  border-color: #15803D;
+}
+
+.boba-form .boba-field:has(:is(:user-invalid, .user-invalid-fallback)) > .boba-error-msg {
+  display: flex;
+}
+
 

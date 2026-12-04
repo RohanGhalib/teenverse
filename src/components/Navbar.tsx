@@ -28,16 +28,18 @@ export default function Navbar() {
   return (
     <>
       {/* Top Banner Ribbon */}
-      <div className="bg-[#CCFF00] text-[#042113] py-2 px-3 text-xs md:text-sm font-extrabold text-center border-b-2 border-[#042113] flex items-center justify-center gap-1.5 sm:gap-2 tracking-wide z-50 relative">
-        <span className="bg-[#042113] text-[#CCFF00] text-[9px] sm:text-[10px] uppercase font-mono px-2 py-0.5 rounded-full font-bold shrink-0">
-          OPEN NOW
+      <div className="bg-[#CCFF00] text-[#042113] py-2 px-3 text-xs md:text-sm font-extrabold text-center border-b-2 border-[#042113] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 tracking-wide z-50 relative">
+        <span className="bg-[#3B1D04] text-[#FFE4B8] text-[9px] sm:text-[10px] uppercase font-mono px-2 py-0.5 rounded-full font-bold shrink-0">
+          🧋 DEC 6 • BWP
         </span>
-        <span className="truncate max-w-[220px] sm:max-w-none">🇵🇰 Volunteer Applications Season &apos;26</span>
+        <span className="truncate max-w-[230px] sm:max-w-none">
+          Boba Drops Workshop • Sun 12–3 PM @ Rohi eSkills Cafe
+        </span>
         <Link
-          href="/apply"
-          className="underline hover:opacity-80 flex items-center gap-0.5 ml-1 font-black cursor-pointer shrink-0"
+          href="/boba"
+          className="underline hover:opacity-80 flex items-center gap-0.5 ml-0.5 font-black cursor-pointer shrink-0"
         >
-          Apply <ArrowUpRight className="w-3.5 h-3.5" />
+          Register Free <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
@@ -70,6 +72,12 @@ export default function Navbar() {
 
           {/* Desktop Nav Links */}
           <div className="hidden md:flex items-center gap-7 font-extrabold text-sm tracking-wide text-emerald-100">
+            <Link
+              href="/boba"
+              className="text-[#FDDEAF] hover:text-[#CCFF00] transition-colors flex items-center gap-1"
+            >
+              <span>🧋 Boba Drops</span>
+            </Link>
             <a
               href="#domains"
               className="hover:text-[#CCFF00] transition-colors flex items-center gap-1"

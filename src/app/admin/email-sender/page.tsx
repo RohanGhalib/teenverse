@@ -50,6 +50,31 @@ interface ApplicationRecord {
 
 const TEMPLATE_PRESETS = [
   {
+    id: "boba_ticket",
+    name: "🎟️ Boba Drops Workshop Ticket & Pass",
+    badge: "🧋 BOBA DROPS ENTRY PASS",
+    subject: "🎟️ Your Boba Drops Workshop Pass — Sun 12–3 PM @ Rohi eSkills Cafe!",
+    headline: "You're Confirmed for Boba Drops! 🧋✨",
+    content: `<p>Hey Builder! 👋</p>
+<p>This is your official entry pass &amp; reminder for the <strong>Hack Club Bahawalpur × Teenverse Boba Drops Workshop</strong> — where you will build your own website from scratch with HTML &amp; CSS (no prior experience needed!) and enjoy free refreshments &amp; boba!</p>
+<div style="background-color: #042113; border: 2px solid #FDDEAF; border-radius: 12px; padding: 16px; margin: 18px 0; font-family: monospace;">
+  <p style="margin: 0 0 8px 0; color: #FDDEAF; font-weight: 900; font-size: 13px; text-transform: uppercase;">🎟️ OFFICIAL WORKSHOP DETAILS</p>
+  <p style="margin: 0; color: #E6FFFA; font-size: 13px; line-height: 1.8;">
+    📅 <strong>Date:</strong> Sunday, 6 December 2026 (6/12/2026)<br />
+    ⏰ <strong>Timing:</strong> 12:00 PM – 3:00 PM<br />
+    📍 <strong>Venue:</strong> Rohi eSkills Cafe, Bahawalpur<br />
+    🎁 <strong>Entry:</strong> FREE Entry + Refreshments &amp; Boba!
+  </p>
+</div>
+<div style="background-color: #3B0A14; border: 2px solid #FF3366; border-radius: 12px; padding: 14px 16px; margin: 18px 0;">
+  <p style="margin: 0 0 4px 0; color: #FF6B8B; font-weight: 900; font-size: 12px; font-family: monospace; text-transform: uppercase;">💻 IMPORTANT: LAPTOP + CHARGER IS COMPULSORY!</p>
+  <p style="margin: 0; color: #FFE4E9; font-size: 13px; line-height: 1.55;">There are <strong>no computers at Rohi eSkills Cafe</strong>. Please make sure to bring your own charged laptop and charger so you can build and publish your website!</p>
+</div>
+<p>Please arrive 10 minutes early (around <strong>11:50 AM</strong>) for smooth check-in. See you on Sunday! 🚀</p>`,
+    ctaText: "VIEW BOBA DROPS WORKSHOP",
+    ctaUrl: "https://teenverse.org/boba",
+  },
+  {
     id: "announcement",
     name: "🚀 General Announcement",
     badge: "COMMUNITY UPDATE",
@@ -150,7 +175,8 @@ export default function EmailSenderPage() {
   const [extraEmailsRaw, setExtraEmailsRaw] = useState("");
 
   // Email content fields
-  const [badgeText, setBadgeText] = useState("COMMUNITY UPDATE");
+  const [selectedPreset, setSelectedPreset] = useState(TEMPLATE_PRESETS[0].id);
+  const [badgeText, setBadgeText] = useState(TEMPLATE_PRESETS[0].badge);
   const [subject, setSubject] = useState(TEMPLATE_PRESETS[0].subject);
   const [headline, setHeadline] = useState(TEMPLATE_PRESETS[0].headline);
   const [htmlBody, setHtmlBody] = useState(TEMPLATE_PRESETS[0].content);
@@ -318,6 +344,7 @@ export default function EmailSenderPage() {
   const applyPreset = (presetId: string) => {
     const preset = TEMPLATE_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
+    setSelectedPreset(preset.id);
     setBadgeText(preset.badge);
     setSubject(preset.subject);
     setHeadline(preset.headline);
@@ -945,13 +972,38 @@ export default function EmailSenderPage() {
 
             {/* Section 2: Extra Emails Input */}
             <div className="bg-[#042113] border border-[#166B42] rounded-2xl p-4 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-sm font-mono font-bold text-white uppercase tracking-wider">
                   Extra / Custom Emails ({parsedExtraEmails.length})
                 </label>
-                <span className="text-[11px] font-mono text-emerald-400">
-                  Separated by comma or new lines
-                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await fetch("/api/admin/boba");
+                      const data = await res.json();
+                      if (data.success && Array.isArray(data.registrations)) {
+                        const bobaEmails = Array.from(
+                          new Set(
+                            data.registrations
+                              .map((r: { metadata?: { email?: string } }) =>
+                                r.metadata?.email?.trim().toLowerCase()
+                              )
+                              .filter(Boolean)
+                          )
+                        );
+                        setSendToApplicants(false);
+                        setExtraEmailsRaw(bobaEmails.join(", "));
+                        applyPreset("boba_ticket");
+                      }
+                    } catch (err) {
+                      console.error("Failed loading Boba registrants:", err);
+                    }
+                  }}
+                  className="bg-[#FDDEAF] hover:bg-[#FFE8C8] text-[#3B1D04] text-[11px] font-mono font-black px-2.5 py-1 rounded-lg border border-[#042113] cursor-pointer transition-colors"
+                >
+                  🧋 Load Boba Registrants + Ticket Template
+                </button>
               </div>
 
               <textarea
@@ -990,9 +1042,9 @@ export default function EmailSenderPage() {
                 Preset Template:
               </span>
               <select
+                value={selectedPreset}
                 onChange={(e) => applyPreset(e.target.value)}
                 className="bg-[#042113] border border-[#166B42] rounded-xl px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-[#CCFF00]"
-                defaultValue="announcement"
               >
                 {TEMPLATE_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>

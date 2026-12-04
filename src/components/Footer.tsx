@@ -66,24 +66,29 @@ export default function Footer() {
             </h4>
             <ul className="space-y-2 text-emerald-200">
               <li>
-                <a href="#domains" className="hover:text-[#CCFF00] transition-colors">
+                <Link href="/boba" className="text-[#FDDEAF] hover:text-[#CCFF00] transition-colors">
+                  🧋 Boba Drops Workshop
+                </Link>
+              </li>
+              <li>
+                <Link href="/#domains" className="hover:text-[#CCFF00] transition-colors">
                   5 Core Domains
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#manifesto" className="hover:text-[#CCFF00] transition-colors">
+                <Link href="/#manifesto" className="hover:text-[#CCFF00] transition-colors">
                   Who We Are
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#terminal" className="hover:text-[#CCFF00] transition-colors">
+                <Link href="/#terminal" className="hover:text-[#CCFF00] transition-colors">
                   Hacker CLI Terminal
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#faq" className="hover:text-[#CCFF00] transition-colors">
+                <Link href="/#faq" className="hover:text-[#CCFF00] transition-colors">
                   FAQ
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

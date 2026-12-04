@@ -59,18 +59,46 @@ interface ApplicationRecord {
   };
 }
 
+interface BobaRegistrationRecord {
+  id: string;
+  registration_ref: string;
+  team_name?: string;
+  team_role?: string;
+  check_in_status: boolean;
+  checked_in_at?: string | null;
+  created_at: string;
+  metadata?: {
+    full_name?: string;
+    email?: string;
+    phone?: string;
+    age?: number;
+    institute_name?: string;
+    education_level?: string;
+    city?: string;
+    coding_experience?: string;
+    bringing_laptop?: string;
+    github_handle?: string;
+    notes?: string;
+  };
+}
+
 export default function AdminDashboardPage() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"applications" | "boba">("applications");
 
   // Data states
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
+  const [bobaRegistrations, setBobaRegistrations] = useState<BobaRegistrationRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [domainFilter, setDomainFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [bobaSearch, setBobaSearch] = useState("");
+  const [sendingTicketId, setSendingTicketId] = useState<string | null>(null);
+  const [ticketNotice, setTicketNotice] = useState<string | null>(null);
 
   // Modal / Review state
   const [selectedApp, setSelectedApp] = useState<ApplicationRecord | null>(null);
@@ -135,16 +163,122 @@ export default function AdminDashboardPage() {
   const fetchApplications = async () => {
     setLoadingData(true);
     try {
-      const res = await fetch("/api/admin/applications");
-      const data = await res.json();
-      if (data.success) {
-        setApplications(data.applications || []);
+      const [appsRes, bobaRes] = await Promise.all([
+        fetch("/api/admin/applications"),
+        fetch("/api/admin/boba"),
+      ]);
+      const appsData = await appsRes.json();
+      if (appsData.success) {
+        setApplications(appsData.applications || []);
+      }
+      const bobaData = await bobaRes.json();
+      if (bobaData.success) {
+        setBobaRegistrations(bobaData.registrations || []);
       }
     } catch (err) {
-      console.error("Error fetching applications:", err);
+      console.error("Error fetching admin records:", err);
     } finally {
       setLoadingData(false);
     }
+  };
+
+  const toggleBobaCheckIn = async (reg: BobaRegistrationRecord) => {
+    const nextCheckIn = !reg.check_in_status;
+    setBobaRegistrations((prev) =>
+      prev.map((r) => (r.id === reg.id ? { ...r, check_in_status: nextCheckIn } : r))
+    );
+    try {
+      await fetch("/api/admin/boba", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: reg.id, check_in_status: nextCheckIn }),
+      });
+    } catch (err) {
+      console.error("Failed to update Boba check-in:", err);
+    }
+  };
+
+  const filteredBoba = bobaRegistrations.filter((reg) => {
+    const q = bobaSearch.toLowerCase().trim();
+    if (!q) return true;
+    const m = reg.metadata || {};
+    return (
+      reg.registration_ref.toLowerCase().includes(q) ||
+      (m.full_name || "").toLowerCase().includes(q) ||
+      (m.email || "").toLowerCase().includes(q) ||
+      (m.phone || "").toLowerCase().includes(q) ||
+      (m.institute_name || reg.team_name || "").toLowerCase().includes(q)
+    );
+  });
+
+  const sendBobaTicket = async (id?: string) => {
+    setSendingTicketId(id || "all");
+    setTicketNotice(null);
+    try {
+      const res = await fetch("/api/admin/boba", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(id ? { id } : { sendAll: true }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setTicketNotice(
+          `🎟️ Sent ${data.sentCount} official Boba Drops ticket email${data.sentCount === 1 ? "" : "s"}!`
+        );
+      } else {
+        setTicketNotice(`⚠️ ${data.error || "Could not send ticket email."}`);
+      }
+    } catch {
+      setTicketNotice("⚠️ Network error sending ticket email.");
+    } finally {
+      setSendingTicketId(null);
+    }
+  };
+
+  const exportBobaToCSV = () => {
+    if (filteredBoba.length === 0) return;
+    const headers = [
+      "Ticket Ref",
+      "Full Name",
+      "Age",
+      "Email",
+      "Phone",
+      "School / College",
+      "Grade Level",
+      "City",
+      "Laptop Confirmed",
+      "GitHub",
+      "Notes",
+      "Checked In",
+      "Registered At",
+    ];
+    const rows = filteredBoba.map((r) => {
+      const m = r.metadata || {};
+      return [
+        r.registration_ref,
+        m.full_name || "",
+        m.age ?? "",
+        m.email || "",
+        m.phone || "",
+        m.institute_name || r.team_name || "",
+        m.education_level || "",
+        m.city || "",
+        "Yes (Compulsory)",
+        m.github_handle || "",
+        (m.notes || "").replace(/"/g, '""'),
+        r.check_in_status ? "Yes" : "No",
+        new Date(r.created_at).toLocaleString(),
+      ];
+    });
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers.join(","), ...rows.map((e) => e.map((val) => `"${val}"`).join(","))].join("\n");
+    const link = document.createElement("a");
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute("download", `boba_drops_registrations_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const openReviewModal = (app: ApplicationRecord) => {
@@ -416,6 +550,226 @@ export default function AdminDashboardPage() {
 
       {/* Main Content Area */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-6">
+        {/* Mode Switcher Tabs */}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab("applications")}
+            className={`px-4 py-2.5 rounded-2xl text-xs font-mono font-black uppercase tracking-wider border-2 cursor-pointer transition-all ${
+              activeTab === "applications"
+                ? "bg-[#CCFF00] text-[#042113] border-[#042113] shadow-[4px_4px_0px_#03170D]"
+                : "bg-[#09341E] text-emerald-200 border-[#166B42] hover:border-[#CCFF00]"
+            }`}
+          >
+            📋 Volunteer Applications ({totalCount})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("boba")}
+            className={`px-4 py-2.5 rounded-2xl text-xs font-mono font-black uppercase tracking-wider border-2 cursor-pointer transition-all ${
+              activeTab === "boba"
+                ? "bg-[#FDDEAF] text-[#3B1D04] border-[#3B1D04] shadow-[4px_4px_0px_#03170D]"
+                : "bg-[#09341E] text-[#FDDEAF] border-[#166B42] hover:border-[#FDDEAF]"
+            }`}
+          >
+            🧋 Boba Drops Registrations ({bobaRegistrations.length})
+          </button>
+        </div>
+
+        {activeTab === "boba" ? (
+          <div className="space-y-6">
+            {/* Boba Summary Counters */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-[#09341E] border-2 border-[#FDDEAF] rounded-2xl p-4 text-center shadow-[4px_4px_0px_#03170D]">
+                <span className="text-xs font-mono text-[#FDDEAF] block uppercase">Total Registered</span>
+                <span className="text-2xl sm:text-3xl font-heading text-white">{bobaRegistrations.length}</span>
+              </div>
+              <div className="bg-[#09341E] border-2 border-[#CCFF00] rounded-2xl p-4 text-center shadow-[4px_4px_0px_#03170D]">
+                <span className="text-xs font-mono text-[#CCFF00] block uppercase">Checked In</span>
+                <span className="text-2xl sm:text-3xl font-heading text-white">
+                  {bobaRegistrations.filter((r) => r.check_in_status).length}
+                </span>
+              </div>
+              <div className="bg-[#09341E] border-2 border-[#00F0FF]/70 rounded-2xl p-4 text-center shadow-[4px_4px_0px_#03170D]">
+                <span className="text-xs font-mono text-[#00F0FF] block uppercase">Schedule &amp; Gear</span>
+                <span className="text-sm sm:text-base font-mono font-black text-white block mt-1">
+                  Sun 12:00 – 3:00 PM • 💻 Laptop Compulsory
+                </span>
+              </div>
+            </div>
+
+            {ticketNotice && (
+              <div className="bg-[#042113] border-2 border-[#CCFF00] text-[#CCFF00] rounded-2xl px-4 py-3 text-xs font-mono font-bold flex items-center justify-between">
+                <span>{ticketNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setTicketNotice(null)}
+                  className="text-emerald-300 hover:text-white cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* Boba Search & Actions */}
+            <div className="bg-[#09341E] border-2 border-[#166B42] rounded-3xl p-4 sm:p-6 shadow-[6px_6px_0px_#03170D] flex flex-col lg:flex-row items-center justify-between gap-4">
+              <div className="relative w-full lg:w-96">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-400" />
+                <input
+                  type="text"
+                  placeholder="Search Boba attendee name, email, phone, school, ref..."
+                  value={bobaSearch}
+                  onChange={(e) => setBobaSearch(e.target.value)}
+                  className="w-full bg-[#042113] border border-[#166B42] focus:border-[#FDDEAF] focus:outline-none rounded-xl py-2.5 pl-10 pr-4 text-xs font-mono text-white placeholder-emerald-600"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-end">
+                <Link
+                  href="/boba"
+                  target="_blank"
+                  className="bg-[#042113] hover:bg-[#166B42] text-[#FDDEAF] text-xs font-mono font-bold px-3.5 py-2.5 rounded-xl border border-[#FDDEAF]/50 flex items-center gap-1.5"
+                >
+                  <span>Open /boba</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+
+                <button
+                  type="button"
+                  disabled={bobaRegistrations.length === 0 || sendingTicketId !== null}
+                  onClick={() => sendBobaTicket()}
+                  className="bg-[#042113] hover:bg-[#CCFF00] hover:text-[#042113] text-[#CCFF00] text-xs font-mono font-black px-3.5 py-2.5 rounded-xl border border-[#CCFF00] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {sendingTicketId === "all" ? "Sending Tickets..." : "🎟️ Email All Tickets"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={exportBobaToCSV}
+                  className="bg-[#FDDEAF] hover:bg-[#FFE8C8] text-[#3B1D04] text-xs font-mono font-black px-4 py-2.5 rounded-xl border border-[#042113] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Boba Registrants Table */}
+            <div className="bg-[#09341E] border-3 border-[#166B42] rounded-3xl overflow-hidden shadow-[8px_8px_0px_#03170D]">
+              {loadingData ? (
+                <div className="p-12 text-center text-[#FDDEAF] font-mono font-bold space-y-2">
+                  <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+                  <p className="text-xs">Fetching Boba Drops registrations...</p>
+                </div>
+              ) : filteredBoba.length === 0 ? (
+                <div className="p-12 text-center text-emerald-300 font-mono space-y-2">
+                  <Sparkles className="w-10 h-10 text-[#FDDEAF] mx-auto" />
+                  <p className="text-sm font-bold text-white">No Boba Drops registrations yet</p>
+                  <p className="text-xs text-emerald-400">Share teenverse.org/boba to collect teen workshop signups!</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead className="bg-[#042113] border-b-2 border-[#166B42] text-[#FDDEAF] uppercase tracking-wider font-bold">
+                      <tr>
+                        <th className="p-4">Ticket Ref</th>
+                        <th className="p-4">Attendee &amp; Age</th>
+                        <th className="p-4">Contact</th>
+                        <th className="p-4">School / Level</th>
+                        <th className="p-4">Notes</th>
+                        <th className="p-4 text-right">Ticket &amp; Check-In</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#166B42]/50">
+                      {filteredBoba.map((reg) => {
+                        const m = reg.metadata || {};
+                        return (
+                          <tr key={reg.id} className="hover:bg-[#042113]/60 transition-colors">
+                            <td className="p-4 font-bold text-[#FDDEAF]">
+                              <div>{reg.registration_ref}</div>
+                              <div className="text-[10px] text-emerald-400 font-normal">
+                                {new Date(reg.created_at).toLocaleDateString()}
+                              </div>
+                            </td>
+                            <td className="p-4 font-bold text-white">
+                              <div>
+                                {m.full_name || "Unnamed"}{" "}
+                                {m.age ? (
+                                  <span className="bg-[#042113] text-[#CCFF00] text-[10px] px-1.5 py-0.5 rounded border border-[#166B42] ml-1">
+                                    {m.age}y
+                                  </span>
+                                ) : null}
+                              </div>
+                              {m.github_handle && (
+                                <div className="text-[10px] text-[#00F0FF] font-normal">
+                                  GH: @{m.github_handle}
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-4 text-emerald-200">
+                              <div>{m.email || "—"}</div>
+                              <div className="text-[10px] text-emerald-400">{m.phone || "—"}</div>
+                            </td>
+                            <td className="p-4 text-emerald-200">
+                              <div className="truncate max-w-[180px] font-bold">
+                                {m.institute_name || reg.team_name || "—"}
+                              </div>
+                              <div className="text-[10px] text-emerald-400">
+                                {m.education_level || m.city || "Bahawalpur"}
+                              </div>
+                            </td>
+                            <td className="p-4">
+                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded inline-block mb-1 bg-[#042113] text-[#00F0FF] border border-[#00F0FF]/50">
+                                💻 Own Laptop
+                              </span>
+                              {m.notes && (
+                                <div className="text-[10px] text-[#FDDEAF] italic truncate max-w-[170px]" title={m.notes}>
+                                  {m.notes}
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-4 text-right">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={sendingTicketId === reg.id}
+                                  onClick={() => sendBobaTicket(reg.id)}
+                                  className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#042113] hover:bg-[#FDDEAF] hover:text-[#3B1D04] text-[#FDDEAF] border border-[#FDDEAF]/60 transition-colors cursor-pointer inline-flex items-center gap-1 disabled:opacity-50"
+                                  title="Resend personalized Entry Ticket email"
+                                >
+                                  <Mail className="w-3.5 h-3.5" />
+                                  <span>{sendingTicketId === reg.id ? "Sending..." : "Ticket"}</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => toggleBobaCheckIn(reg)}
+                                  className={`text-xs font-black px-3 py-1.5 rounded-lg border transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                                    reg.check_in_status
+                                      ? "bg-[#CCFF00] text-[#042113] border-[#042113]"
+                                      : "bg-[#042113] text-emerald-200 border-[#166B42] hover:border-[#CCFF00]"
+                                  }`}
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>{reg.check_in_status ? "Checked In" : "Check In"}</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Counter Summary Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="bg-[#09341E] border-2 border-[#166B42] rounded-2xl p-4 text-center shadow-[4px_4px_0px_#03170D]">
@@ -598,6 +952,8 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </div>
+          </>
+        )}
       </main>
 
       {/* Detailed Application Review Modal */}

@@ -636,3 +636,357 @@ export async function sendBatchBroadcastEmails(
   };
 }
 
+const BOBA_ADMIN_NOTIFY_EMAIL = "muhammadrohanghalib@gmail.com";
+
+export interface BobaConfirmationEmailParams {
+  toEmail: string;
+  fullName: string;
+  age: number;
+  registrationRef: string;
+  accountId: string;
+  instituteName: string;
+  educationLevel?: string;
+}
+
+export function generateBobaTicketEmailHtml(params: Omit<BobaConfirmationEmailParams, "toEmail">): string {
+  const {
+    fullName,
+    age,
+    registrationRef,
+    accountId,
+    instituteName,
+    educationLevel,
+  } = params;
+
+  return `
+    <!DOCTYPE html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Your Official Boba Drops Workshop Ticket (${registrationRef})</title>
+      </head>
+      <body style="margin: 0; padding: 24px 12px; background-color: #2B1202; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td align="center">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; background-color: #B76211; border: 4px solid #3B1D04; border-radius: 22px; box-shadow: 0 14px 40px rgba(0,0,0,0.55); overflow: hidden;">
+                <!-- Teenverse × Hack Club Header -->
+                <tr>
+                  <td align="center" style="background-color: #042113; padding: 22px 20px; border-bottom: 4px solid #CCFF00;">
+                    <img src="${LOGO_URL}" alt="Teenverse Logo" width="140" style="display: block; margin: 0 auto 10px auto; max-width: 140px; height: auto;" />
+                    <span style="display: inline-block; background-color: #FDDEAF; color: #3B1D04; font-size: 11px; font-weight: 900; font-family: monospace; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 1px; border: 2px solid #3B1D04;">
+                      🧋 BOBA DROPS × HACK CLUB BAHAWALPUR
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Perforated Cream Entry Ticket -->
+                <tr>
+                  <td style="padding: 24px 18px;">
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFF3DC; border: 3px solid #3B1D04; border-radius: 18px; overflow: hidden;">
+                      <!-- Ticket Top Stub -->
+                      <tr>
+                        <td style="background-color: #3B1D04; padding: 14px 20px; border-bottom: 3px dashed #FDDEAF;">
+                          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td align="left">
+                                <span style="display: inline-block; background-color: #EC3750; color: #FFFFFF; font-size: 10px; font-weight: 900; font-family: monospace; padding: 3px 9px; border-radius: 6px; text-transform: uppercase; letter-spacing: 1px;">
+                                  🎟️ OFFICIAL ENTRY TICKET
+                                </span>
+                              </td>
+                              <td align="right" style="color: #CCFF00; font-family: monospace; font-size: 11px; font-weight: 900;">
+                                ADMIT ONE TEEN
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+
+                      <!-- Ticket Main Content -->
+                      <tr>
+                        <td style="padding: 24px 22px;">
+                          <h1 style="margin: 0 0 8px 0; color: #3B1D04; font-size: 24px; font-weight: 900; line-height: 1.25;">
+                            You&apos;re Confirmed, ${fullName}! 🧋✨
+                          </h1>
+                          <p style="margin: 0 0 18px 0; color: #5A2D06; font-size: 14px; line-height: 1.6;">
+                            Here is your official entry ticket for the <strong>Boba Drops HTML &amp; CSS Website Workshop</strong>. Learn from scratch (no coding experience needed!), publish your own website live, and enjoy free refreshments &amp; boba!
+                          </p>
+
+                          <!-- Scannable Ticket Code Banner -->
+                          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #042113; border: 3px solid #3B1D04; border-radius: 14px; margin-bottom: 18px;">
+                            <tr>
+                              <td align="center" style="padding: 16px 14px;">
+                                <div style="color: #A7F3D0; font-size: 10px; font-family: monospace; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px;">
+                                  PRESENT THIS PASS CODE AT CHECK-IN
+                                </div>
+                                <div style="color: #CCFF00; font-size: 28px; font-weight: 900; font-family: 'Courier New', monospace; letter-spacing: 3px;">
+                                  ${registrationRef}
+                                </div>
+                                <div style="color: #FDDEAF; font-size: 11px; font-family: monospace; margin-top: 4px;">
+                                  Teenverse ID: ${accountId}
+                                </div>
+                              </td>
+                            </tr>
+                          </table>
+
+                          <!-- Event & Attendee Grid -->
+                          <table width="100%" cellpadding="7" cellspacing="0" border="0" style="background-color: #FDDEAF; border: 2px solid #3B1D04; border-radius: 14px; padding: 12px; font-size: 13px; font-family: monospace; color: #3B1D04; margin-bottom: 18px;">
+                            <tr>
+                              <td style="font-weight: 800; width: 38%;">👤 Attendee:</td>
+                              <td style="font-weight: 900;">${fullName} (Age ${age})</td>
+                            </tr>
+                            <tr>
+                              <td style="font-weight: 800;">🏫 Institute:</td>
+                              <td>${instituteName}${educationLevel ? ` • ${educationLevel}` : ""}</td>
+                            </tr>
+                            <tr>
+                              <td style="font-weight: 800;">📅 Date:</td>
+                              <td><strong>Sunday, 6 December 2026 (6/12/2026)</strong></td>
+                            </tr>
+                            <tr>
+                              <td style="font-weight: 800;">⏰ Timing:</td>
+                              <td><strong style="color: #B76211;">12:00 PM – 3:00 PM</strong></td>
+                            </tr>
+                            <tr>
+                              <td style="font-weight: 800;">📍 Venue:</td>
+                              <td><strong>Rohi eSkills Cafe, Bahawalpur</strong></td>
+                            </tr>
+                            <tr>
+                              <td style="font-weight: 800;">🎁 Entry:</td>
+                              <td><strong style="color: #15803D;">FREE ENTRY + Refreshments 🧋</strong></td>
+                            </tr>
+                          </table>
+
+                          <!-- Mandatory Laptop Notice -->
+                          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFF0F2; border: 2px solid #EC3750; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px;">
+                            <tr>
+                              <td>
+                                <div style="color: #C91C32; font-size: 12px; font-weight: 900; font-family: monospace; text-transform: uppercase; margin-bottom: 4px;">
+                                  💻 COMPULSORY: BRING YOUR OWN LAPTOP + CHARGER!
+                                </div>
+                                <div style="color: #7F1D1D; font-size: 12.5px; line-height: 1.5;">
+                                  There are <strong>no computers at Rohi eSkills Cafe</strong>. Every participant must bring a charged laptop and charger to build &amp; deploy their website during the 12:00 PM – 3:00 PM session.
+                                </div>
+                              </td>
+                            </tr>
+                          </table>
+
+                          <p style="margin: 0 0 8px 0; font-size: 12px; font-weight: 900; text-transform: uppercase; color: #3B1D04; font-family: monospace;">
+                            Sunday Checklist:
+                          </p>
+                          <ul style="margin: 0 0 20px 18px; padding: 0; color: #5A2D06; font-size: 13px; line-height: 1.65;">
+                            <li>Arrive by <strong>11:50 AM</strong> at <strong>Rohi eSkills Cafe, Bahawalpur</strong> with this ticket code (<strong>${registrationRef}</strong>).</li>
+                            <li>Pack your <strong>laptop + charger</strong> (fully charged!).</li>
+                            <li>Join the Teenverse Discord server below for live venue pin &amp; announcements.</li>
+                          </ul>
+
+                          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td align="center">
+                                <a href="${SITE_URL}/boba" target="_blank" style="display: inline-block; background-color: #042113; color: #CCFF00; text-decoration: none; font-size: 12px; font-weight: 900; padding: 12px 24px; border-radius: 12px; font-family: monospace; text-transform: uppercase; letter-spacing: 0.5px; border: 2px solid #3B1D04;">
+                                  🧋 OPEN TEENVERSE.ORG/BOBA &rarr;
+                                </a>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <!-- Social Footer Card -->
+                    <div style="background-color: #042113; border: 2px solid #CCFF00; border-radius: 14px; padding: 16px; margin-top: 16px;">
+                      ${getEmailSocialFooter()}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * Send Boba Drops Workshop Registration Entry Ticket via Resend
+ */
+export async function sendBobaConfirmationEmail(params: BobaConfirmationEmailParams) {
+  const { toEmail, registrationRef, ...rest } = params;
+  const htmlContent = generateBobaTicketEmailHtml({ registrationRef, ...rest });
+
+  try {
+    const data = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: [toEmail],
+      subject: `🎟️ Your Boba Drops Ticket (${registrationRef}) — Sun 12–3 PM @ Rohi eSkills Cafe`,
+      html: htmlContent,
+    });
+    return { success: true, data };
+  } catch (error) {
+    console.error("Failed to send Boba confirmation email via Resend:", error);
+    return { success: false, error };
+  }
+}
+
+export interface BobaAdminAlertParams {
+  fullName: string;
+  email: string;
+  phone: string;
+  age: number;
+  instituteName: string;
+  educationLevel: string;
+  city: string;
+  githubHandle?: string;
+  notes?: string;
+  registrationRef: string;
+  accountId: string;
+  totalSignups?: number;
+  alreadyRegistered?: boolean;
+}
+
+/**
+ * Automatic signup alert email to muhammadrohanghalib@gmail.com whenever someone registers on /boba
+ */
+export async function sendBobaAdminNotificationEmail(params: BobaAdminAlertParams) {
+  const {
+    fullName,
+    email,
+    phone,
+    age,
+    instituteName,
+    educationLevel,
+    city,
+    githubHandle,
+    notes,
+    registrationRef,
+    accountId,
+    totalSignups,
+    alreadyRegistered,
+  } = params;
+
+  const digitsOnly = phone.replace(/\D/g, "");
+  const waNumber = digitsOnly.startsWith("0")
+    ? `92${digitsOnly.slice(1)}`
+    : digitsOnly;
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>New Boba Drops Signup</title>
+      </head>
+      <body style="margin: 0; padding: 20px 12px; background-color: #041D10; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td align="center">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 580px; background-color: #082D19; border: 3px solid #FDDEAF; border-radius: 18px; overflow: hidden;">
+                <tr>
+                  <td style="background-color: #042113; padding: 20px; border-bottom: 2px solid #166B42;" align="center">
+                    <img src="${LOGO_URL}" alt="Teenverse" width="125" style="display: block; margin: 0 auto 10px auto;" />
+                    <span style="display: inline-block; background-color: #FDDEAF; color: #3B1D04; font-size: 11px; font-weight: 900; font-family: monospace; padding: 4px 12px; border-radius: 999px; text-transform: uppercase;">
+                      ${alreadyRegistered ? "🔄 UPDATED BOBA SIGNUP" : "🧋 NEW BOBA DROPS SIGNUP"}${totalSignups ? ` • TOTAL #${totalSignups}` : ""}
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 24px 22px; color: #F0FFF4;">
+                    <h2 style="margin: 0 0 6px 0; font-size: 20px; color: #FFFFFF;">
+                      ${fullName} <span style="color: #CCFF00;">(Age ${age})</span> just signed up! 🎉
+                    </h2>
+                    <p style="margin: 0 0 16px 0; font-size: 13px; color: #A7F3D0;">
+                      Registered via <strong>teenverse.org/boba</strong> for Sunday, 6/12/2026 (12:00 PM – 3:00 PM) at Rohi eSkills Cafe.
+                    </p>
+
+                    <table width="100%" cellpadding="7" cellspacing="0" border="0" style="background-color: #042113; border: 2px solid #166B42; border-radius: 12px; padding: 12px; font-size: 13px; font-family: monospace; color: #E6FFFA; margin-bottom: 18px;">
+                      <tr>
+                        <td style="color: #6EE7B7; width: 38%;">Ticket Ref:</td>
+                        <td style="color: #FDDEAF; font-weight: 900;">${registrationRef}</td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">Teenverse ID:</td>
+                        <td style="color: #CCFF00; font-weight: 700;">${accountId}</td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">Full Name:</td>
+                        <td><strong>${fullName}</strong></td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">Age:</td>
+                        <td><strong>${age} years old</strong></td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">Email:</td>
+                        <td><a href="mailto:${email}" style="color: #00F0FF;">${email}</a></td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">WhatsApp / Phone:</td>
+                        <td>
+                          <strong>${phone}</strong>
+                          ${waNumber.length >= 10 ? ` • <a href="https://wa.me/${waNumber}" style="color: #CCFF00;">Chat on WhatsApp ↗</a>` : ""}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">School / College:</td>
+                        <td>${instituteName}</td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">Class / Grade:</td>
+                        <td>${educationLevel}</td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">City / Area:</td>
+                        <td>${city}</td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">Laptop Compulsory:</td>
+                        <td style="color: #CCFF00;">✅ Confirmed bringing own laptop</td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">GitHub:</td>
+                        <td>${githubHandle ? `@${githubHandle}` : "—"}</td>
+                      </tr>
+                      <tr>
+                        <td style="color: #6EE7B7;">Notes:</td>
+                        <td>${notes || "—"}</td>
+                      </tr>
+                    </table>
+
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center">
+                          <a href="${SITE_URL}/admin/dashboard" target="_blank" style="display: inline-block; background-color: #CCFF00; color: #042113; text-decoration: none; font-size: 12px; font-weight: 900; padding: 11px 22px; border-radius: 10px; font-family: monospace; text-transform: uppercase;">
+                            ⚡ OPEN ADMIN DASHBOARD &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+    </html>
+  `;
+
+  try {
+    const data = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: [BOBA_ADMIN_NOTIFY_EMAIL],
+      replyTo: email,
+      subject: `🧋 ${alreadyRegistered ? "[Updated]" : "New Boba Signup"}${totalSignups ? ` #${totalSignups}` : ""}: ${fullName} (Age ${age}) — ${registrationRef}`,
+      html: htmlContent,
+    });
+    return { success: true, data };
+  } catch (error) {
+    console.error("Failed to send Boba admin notification email:", error);
+    return { success: false, error };
+  }
+}
+
+
